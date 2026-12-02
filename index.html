@@ -725,9 +725,16 @@ var fitS=1;
   const zoom=()=>Math.min(3.2,Math.max(1.7,1.35/fitS));
   function place(x,y,sc){lens.style.transform='translate('+(x-R)+'px,'+(y-R)+'px) scale('+(sc==null?1:sc)+')';const r=fitEl.getBoundingClientRect(),z=fitS*Z,lx=(x-r.left)/fitS,ly=(y-r.top)/fitS;clone.style.transform='translate('+(R-lx*z)+'px,'+(R-ly*z)+'px) scale('+z+')'}
   function run(){raf=0;if(busy)return;if(!loupeOn||!on||document.body.classList.contains('pressing')){lens.hidden=true;return}Z=zoom();lens.hidden=false;place(mx,my);const el=document.elementFromPoint(mx,my),a=el&&el.closest&&el.closest('#poster .act'),key=a?a.dataset.n:null;if(key!==hovKey){hovKey=key;clone.querySelectorAll('.act.hov').forEach(e=>e.classList.remove('hov'));if(a){const m=clone.querySelector('.act[data-n="'+CSS.escape(key)+'"]');if(m)m.classList.add('hov')}}}
-  poster.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mx=e.clientX;my=e.clientY;on=true;if(!raf)raf=requestAnimationFrame(run)});
-  poster.addEventListener('pointerleave',()=>{if(document.body.classList.contains('pressing'))return;on=false;if(!raf)raf=requestAnimationFrame(run)});
-  document.addEventListener('pointerup',()=>{if(!poster.matches(':hover'))on=false;requestAnimationFrame(run)});
+  /* track the pointer by position, not :hover, so a force click, a long press or a cancelled press can't leave the lens hidden */
+  const inside=(x,y)=>{const r=poster.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom};
+  const kick=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
+  document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mx=e.clientX;my=e.clientY;on=inside(mx,my);kick()},{passive:true});
+  ['pointerup','pointercancel','mouseup','dragend'].forEach(t=>document.addEventListener(t,e=>{
+    if(t!=='pointerup'&&typeof endPress==='function')endPress();
+    if(e.clientX||e.clientY){mx=e.clientX;my=e.clientY;on=inside(mx,my)}kick()}));
+  document.documentElement.addEventListener('mouseleave',()=>{if(!document.body.classList.contains('pressing')){on=false;kick()}});
+  ['webkitmouseforcewillbegin','webkitmouseforcedown','dragstart'].forEach(t=>poster.addEventListener(t,e=>e.preventDefault()));
+  addEventListener('focus',kick);
 
   /* "press & hold" chip on names */
   const tip=document.createElement('div');tip.className='holdtip';tip.hidden=true;tip.innerHTML='<i></i>Press and hold a name';document.body.appendChild(tip);
