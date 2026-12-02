@@ -594,15 +594,16 @@ function cardsFor(b){
   const n=b.dataset.n,i=INFO[n];const out=[];
   const card=(cls,html,tag='div')=>{const el=document.createElement(tag);el.className='card '+cls;el.innerHTML=html;return el};
   const sub=i?esc(i[0])+' · '+esc(i[1]):'On the lineup';
+  const PH=innerWidth<700?(b.getBoundingClientRect().top>innerHeight*.42?-1:1):0;
   const fact=i&&i[3]?`<div class="row"><span class="k">Good to know</span><div class="sm">${esc(i[3])}</div></div>`:'';
-  out.push({el:card('info',`<div class="ih"><div class="ihx"><div class="big nm">${esc(n)}</div><div class="sm">${sub}</div></div></div><dl><dt>When</dt><dd>${esc(b.dataset.day)}</dd></dl>`+fact),dir:[-1,-.15],rot:-1.5});
+  out.push({el:card('info',`<div class="ih"><div class="ihx"><div class="big nm">${esc(n)}</div><div class="sm">${sub}</div></div></div><dl><dt>When</dt><dd>${esc(b.dataset.day)}</dd></dl>`+fact),dir:PH?[-.55,PH]:[-1,-.15],rot:-1.5});
   const g=document.createElement('div');g.className='grp';
   g.appendChild(card('playing',`<div class="art"></div><b class="tt">Finding a song…</b><div class="st"></div>`));
   const pills=document.createElement('div');pills.className='pills';g.appendChild(pills);
   pills.appendChild(card('skip pill',`<span class="lbl">↻ Next</span><div class="bar"><i></i></div>`));
   const a=card('link pill',`<span class="lbl">Spotify ↗</span>`,'a');
   a.href='https://open.spotify.com/search/'+encodeURIComponent(n.split(/ — /)[0].replace(/ x /g,' '));a.target='_blank';a.rel='noopener';pills.appendChild(a);
-  out.push({el:g,dir:[1,.1],rot:1.5});
+  out.push({el:g,dir:PH?[.55,PH]:[1,.1],rot:1.5});
   return out;
 }
 function fillPreview(b){
