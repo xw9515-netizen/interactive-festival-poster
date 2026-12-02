@@ -288,12 +288,26 @@ body.loupe-on .mg{translate:0 0}
 .back{font:500 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft);text-decoration:none;padding:8px 0}
 .back:hover{color:var(--sun)}
 .back:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+
+/* ---------- phone: solid backdrop behind the cards, compact layout, darken (not fade) unfocused cards ---------- */
+#burst:has(.sheet-wrap){background:rgba(12,8,20,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sheet-wrap{grid-template-columns:1fr;max-height:none;overflow:visible;gap:8px}
+.sheet-wrap .card{box-shadow:4px 4px 0 #e0566e}
+.sheet-wrap .card.info{padding:12px 14px}
+.sheet-wrap .card.info .nm{font-size:28px}
+.sheet-wrap .card.info .row{margin-top:8px;padding-top:7px}
+.sheet-wrap .grp{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:auto}
+.sheet-wrap .grp .card.playing{grid-column:1/-1}
+.sheet-wrap .grp .card .big,.sheet-wrap .grp .card.link b{font-size:17px}
+#burst.focusing .sheet-wrap .card:not(.focus){filter:brightness(.55) saturate(.7)}
+#burst.focusing .sheet-wrap .card.focus{scale:1.02}
+@media (hover:none){.mhint{display:none}}
 </style>
 
 </head><body>
 <div class="bar" style="width:100%">
   <a class="back" href="../">&larr; All posters</a>
-  <p class="hint1">Press and hold a name. Slide toward a card. Press M for the magnifier.</p>
+  <p class="hint1">Press and hold a name. Slide toward a card.<span class="mhint"> Press M for the magnifier.</span></p>
   <p class="fanline">Unofficial fan concept. Not affiliated with Coachella or Goldenvoice.</p>
   <div class="ctrls"><button class="sound" id="sound" type="button" aria-pressed="false" hidden><span class="d"></span><span id="soundLabel">Previews off</span></button><button class="loupe-btn" id="loupeBtn" type="button" aria-pressed="false" title="Magnifier (M)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span id="loupeLabel">Magnifier</span></button><details class="info"><summary aria-label="How it works and disclaimer">i</summary><div class="info-pop"><b>How it works</b><p>Press and hold a name to burst its cards, then slide toward a card to bring it forward. Let go on the Spotify card to open it. On a phone, hold for a beat first. Double-click a name to open it on Spotify. Each artist plays a 30-second preview of their top song while you hold. Rest on the Different song card for 3 seconds to skip to another track. Let go on the preview card to open it in Apple Music.</p><b>About this page</b><p>Unofficial fan concept, not affiliated with Coachella or Goldenvoice. Lineup from the poster as shared. Portraits are generic illustrations. Song previews and artwork come from Apple Music via the iTunes Search API.</p></div></details></div>
 </div>
@@ -503,6 +517,7 @@ function portrait(n,group){
 
 /* ---------- real previews: iTunes Search API (JSONP) ---------- */
 const cache=new Map();
+function getJSON(url){return fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(()=>jsonp(url)).catch(()=>new Promise(r=>setTimeout(r,600)).then(()=>jsonp(url)))}
 function jsonp(url){return new Promise((res,rej)=>{const cb='itcb'+Math.random().toString(36).slice(2);const sc=document.createElement('script');
   const done=()=>{delete window[cb];sc.remove();clearTimeout(t)};const t=setTimeout(()=>{done();rej(new Error('timeout'))},7000);
   window[cb]=d=>{done();res(d)};sc.onerror=()=>{done();rej(new Error('load'))};sc.src=url+'&callback='+cb;document.head.appendChild(sc)})}
@@ -510,15 +525,15 @@ const norm=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[
 function findPreview(n){
   if(cache.has(n))return cache.get(n);
   const term=n.split(/ x | and | — /)[0].replace(/^the /i,''),want=norm(term);
-  const p=jsonp('https://itunes.apple.com/search?media=music&entity=musicArtist&limit=10&country=US&term='+encodeURIComponent(term)).then(d=>{
+  const p=getJSON('https://itunes.apple.com/search?media=music&entity=musicArtist&limit=10&country=US&term='+encodeURIComponent(term)).then(d=>{
     const rs=d.results||[];const a=rs.find(r=>norm(r.artistName||'')===want)||rs.find(r=>norm(r.artistName||'').includes(want));
     if(!a)return [];
-    return jsonp('https://itunes.apple.com/lookup?entity=song&limit=40&country=US&id='+a.artistId).then(d2=>{
+    return getJSON('https://itunes.apple.com/lookup?entity=song&limit=40&country=US&id='+a.artistId).then(d2=>{
       const seen=new Set();
       return (d2.results||[]).filter(r=>r.wrapperType==='track'&&r.previewUrl).filter(r=>{const k=norm((r.trackName||'').replace(/\s*[\(\[].*$/,''));if(seen.has(k))return false;seen.add(k);return true})
         .slice(0,12).map(r=>({url:r.previewUrl,track:r.trackName,art:(r.artworkUrl100||'').replace('100x100bb','300x300bb'),link:r.trackViewUrl}));
     });
-  }).catch(()=>{cache.delete(n);return []});
+  }).catch(()=>{cache.delete(n);return Object.assign([],{failed:true})});
   cache.set(n,p);return p;
 }
 let songs=[],idx=0;
@@ -562,9 +577,9 @@ function fillPreview(b){
   const card=layer.querySelector('.card.playing');if(!card||current!==b)return;
   const tt=card.querySelector('.tt'),st=card.querySelector('.st'),art=card.querySelector('.art'),hint=card.querySelector('.hint');
   const sk=layer.querySelector('.card.skip .nu');
-  if(sk)sk.textContent=songs.length>1?'Next up: '+songs[(idx+1)%songs.length].track:(songs.length?'Only one song found':'No songs found');
+  if(sk)sk.textContent=songs.length>1?'Next up: '+songs[(idx+1)%songs.length].track:(songs.length?'Only one song found':(songs.failed?'Couldn\'t load songs':'No songs found'));
   const sg=songs[idx];
-  if(!sg){tt.textContent='No preview found';st.textContent='Try the Spotify card';hint.hidden=true;return}
+  if(!sg){tt.textContent=songs.failed?'Couldn\'t reach Apple Music':'No preview found';st.textContent=songs.failed?'Check your connection, then hold the name again':'Try the Spotify card';hint.hidden=true;return}
   art.innerHTML='';if(/^https:\/\//.test(sg.art)){const im=new Image();im.alt='';im.src=sg.art;art.appendChild(im)}
   tt.textContent=sg.track;st.innerHTML='';
   if(soundOn){const eq=document.createElement('span');eq.className='eq';eq.innerHTML='<i></i><i></i><i></i><i></i>';st.appendChild(eq)}
