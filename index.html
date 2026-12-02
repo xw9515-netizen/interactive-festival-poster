@@ -53,7 +53,7 @@ html{height:100%;overflow:hidden}
 .tb .act{font-weight:800;font-size:calc(var(--k,1)*5.6cqw)}
 .tc .act{font-weight:800;font-size:calc(var(--k,1)*4.6cqw)}
 .pr{white-space:nowrap}
-.sep{color:var(--dot);font-weight:900;margin:0 .95em 0 .4em;font-size:.8em;user-select:none}
+.sep{color:var(--dot);font-weight:900;margin:0 .7em;position:relative;top:-.18em;font-size:.8em;user-select:none}
 .ta .sep{font-size:calc(var(--k,1)*3.4cqw)}.tb .sep{font-size:calc(var(--k,1)*2.9cqw)}.tc .sep{font-size:calc(var(--k,1)*2.5cqw)}
 .act.stack{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:bottom}
 .act.stack .note{margin:0 0 .15em;white-space:nowrap}
@@ -575,15 +575,15 @@ function fillPreview(b){
   if(!soundOn)st.append('');
   hint.hidden=false;
 }
-let dwellRAF=0,dwellT0=0;
+let dwellRAF=0,dwellT0=0,dwellAcc=0;
 function dwell(c){
   const on=!!(c&&c.classList.contains('skip'));
   if(on&&dwellRAF)return;
+  if(dwellRAF)dwellAcc=Math.min(2990,performance.now()-dwellT0); /* leaving the card keeps the progress */
   cancelAnimationFrame(dwellRAF);dwellRAF=0;layer.classList.toggle('skipping',on);
-  layer.querySelectorAll('.skip .bar i').forEach(i=>i.style.width='0');
   if(!on||songs.length<2)return;
-  dwellT0=performance.now();
-  const step=t=>{const k=(t-dwellT0)/3000,i=c.querySelector('.bar i');if(i)i.style.width=Math.min(100,k*100)+'%';if(k>=1){nextSong();dwellT0=t}dwellRAF=requestAnimationFrame(step)};
+  dwellT0=performance.now()-dwellAcc;
+  const step=t=>{const k=(t-dwellT0)/3000,i=c.querySelector('.bar i');if(i)i.style.width=Math.min(100,k*100)+'%';if(k>=1){nextSong();dwellT0=t;dwellAcc=0}dwellRAF=requestAnimationFrame(step)};
   dwellRAF=requestAnimationFrame(step);
 }
 function nextSong(){if(songs.length<2||!current)return;idx=(idx+1)%songs.length;fillPreview(current);playPreview(songs[idx].url)}
@@ -620,9 +620,9 @@ function open(b){
       s.className='spark'+(i%3===0?' sq':'');s.style.cssText=`left:${cx}px;top:${cy}px;--c:${cols[i%3]};--tx:${Math.cos(ang)*d}px;--ty:${Math.sin(ang)*d*.7}px`;layer.appendChild(s)}}
   songs=[];idx=0;findPreview(b.dataset.n).then(list=>{if(current!==b)return;songs=list||[];idx=0;fillPreview(b);if(songs[0])playPreview(songs[0].url)});
 }
-function clear(){cancelAnimationFrame(dwellRAF);dwellRAF=0;stopPreview();if(current)current.classList.remove('is-on');poster.classList.remove('has-on');current=null;layer.innerHTML=''}
+function clear(){cancelAnimationFrame(dwellRAF);dwellRAF=0;dwellAcc=0;stopPreview();if(current)current.classList.remove('is-on');poster.classList.remove('has-on');current=null;layer.innerHTML=''}
 function close(){
-  if(!current)return;cancelAnimationFrame(dwellRAF);dwellRAF=0;stopPreview();
+  if(!current)return;cancelAnimationFrame(dwellRAF);dwellRAF=0;dwellAcc=0;stopPreview();
   current.classList.remove('is-on');poster.classList.remove('has-on');current=null;pinned=false;
   layer.classList.add('fade');setTimeout(()=>{if(!current){layer.innerHTML='';layer.classList.remove('fade','pinned')}},160);
 }
