@@ -307,7 +307,6 @@ body.loupe-on .mg{translate:0 0}
 </head><body>
 <div class="bar" style="width:100%">
   <a class="back" href="../">&larr; All posters</a>
-  <p class="hint1">Press and hold a name. Slide toward a card.<span class="mhint"> Press M for the magnifier.</span></p>
   <p class="fanline">Unofficial fan concept. Not affiliated with Coachella or Goldenvoice.</p>
   <div class="ctrls"><button class="sound" id="sound" type="button" aria-pressed="false" hidden><span class="d"></span><span id="soundLabel">Previews off</span></button><button class="loupe-btn" id="loupeBtn" type="button" aria-pressed="false" title="Magnifier (M)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span id="loupeLabel">Magnifier</span></button><details class="info"><summary aria-label="How it works and disclaimer">i</summary><div class="info-pop"><b>How it works</b><p>Press and hold a name to burst its cards, then slide toward a card to bring it forward. Let go on the Spotify card to open it. On a phone, hold for a beat first. Double-click a name to open it on Spotify. Each artist plays a 30-second preview of their top song while you hold. Rest on the Different song card for 3 seconds to skip to another track. Let go on the preview card to open it in Apple Music.</p><b>About this page</b><p>Unofficial fan concept, not affiliated with Coachella or Goldenvoice. Lineup from the poster as shared. Portraits are generic illustrations. Song previews and artwork come from Apple Music via the iTunes Search API.</p></div></details></div>
 </div>
@@ -522,7 +521,14 @@ function jsonp(url){return new Promise((res,rej)=>{const cb='itcb'+Math.random()
   const done=()=>{delete window[cb];sc.remove();clearTimeout(t)};const t=setTimeout(()=>{done();rej(new Error('timeout'))},7000);
   window[cb]=d=>{done();res(d)};sc.onerror=()=>{done();rej(new Error('load'))};sc.src=url+'&callback='+cb;document.head.appendChild(sc)})}
 const norm=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+/* songs saved by the repo's GitHub Action (songs.json next to this page); the live Apple lookup is only a fallback */
+const SONGS=fetch('songs.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
 function findPreview(n){
+  if(cache.has(n))return cache.get(n);
+  const p=SONGS.then(d=>{const l=d&&d.songs&&d.songs[n];if(l&&l.length)return l;cache.delete(n);return findLive(n)});
+  cache.set(n,p);return p;
+}
+function findLive(n){
   if(cache.has(n))return cache.get(n);
   const term=n.split(/ x | and | — /)[0].replace(/^the /i,''),want=norm(term);
   const p=getJSON('https://itunes.apple.com/search?media=music&entity=musicArtist&limit=10&country=US&term='+encodeURIComponent(term)).then(d=>{
