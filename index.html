@@ -281,6 +281,10 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 body.loupe-on .mg{translate:0 0}
 .lens.dissolve{animation:dissolve2 .75s ease-out forwards}
 @keyframes dissolve2{0%{opacity:1;filter:drop-shadow(4px 16px 22px rgba(0,0,0,.28)) blur(0)}100%{opacity:0;filter:drop-shadow(4px 16px 22px rgba(0,0,0,0)) blur(9px)}}
+.holdtip.pop{animation:tipin 2.8s ease forwards}
+@keyframes tipin{0%{opacity:0;translate:0 6px}10%{opacity:1;translate:0 0}82%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -4px}}
+.card.info{width:270px}.card.info .nm{font-size:34px;line-height:.95;letter-spacing:-.005em}
+.card.info .ih{margin-bottom:12px}
 </style>
 
 </head><body>
@@ -548,7 +552,7 @@ function cardsFor(b){
   const card=(cls,html,tag='div')=>{const el=document.createElement(tag);el.className='card '+cls;el.innerHTML=html;return el};
   const sub=i?esc(i[0])+' · '+esc(i[1]):'On the lineup';
   const fact=i&&i[3]?`<div class="row"><span class="k">Good to know</span><div class="sm">${esc(i[3])}</div></div>`:'';
-  out.push({el:card('info',`<div class="ih"><div class="art">${portrait(n,isGroup(n))}</div><div class="ihx"><div class="big">${esc(n)}</div><div class="sm">${sub}</div></div></div><dl><dt>When</dt><dd>${esc(b.dataset.day)}</dd></dl>`+fact),dir:[-1,-.15],rot:-1.5});
+  out.push({el:card('info',`<div class="ih"><div class="ihx"><div class="big nm">${esc(n)}</div><div class="sm">${sub}</div></div></div><dl><dt>When</dt><dd>${esc(b.dataset.day)}</dd></dl>`+fact),dir:[-1,-.15],rot:-1.5});
   const g=document.createElement('div');g.className='grp';
   g.appendChild(card('playing',`<span class="k">Preview</span><div class="np"><div class="art"></div><div class="np-t"><b class="tt">Finding their top song…</b><div class="sm st">Apple Music preview</div></div></div><div class="sm hint" hidden>Let go here to open in Apple Music</div>`));
   g.appendChild(card('skip',`<span class="k">Hold here 3 seconds</span><div class="big">Different song ↻</div><div class="bar"><i></i></div><div class="sm nu">Loading songs…</div>`));
@@ -726,10 +730,21 @@ var fitS=1;
   document.addEventListener('pointerup',()=>{if(!poster.matches(':hover'))on=false;requestAnimationFrame(run)});
 
   /* "press & hold" chip on names */
-  const tip=document.createElement('div');tip.className='holdtip';tip.hidden=true;tip.innerHTML='<i></i>Press &amp; hold';document.body.appendChild(tip);
-  poster.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const b=e.target.closest('.act');if(!b||document.body.classList.contains('pressing')){tip.hidden=true;return}tip.hidden=false;tip.style.transform='translate('+(e.clientX+16)+'px,'+(e.clientY+18)+'px)'});
-  poster.addEventListener('pointerleave',()=>{tip.hidden=true});
-  poster.addEventListener('pointerdown',()=>{tip.hidden=true});
+  const tip=document.createElement('div');tip.className='holdtip';tip.hidden=true;tip.innerHTML='<i></i>Press and hold a name';document.body.appendChild(tip);
+  /* the hint only appears after a quick click/tap that didn't hold; it stops for good once someone holds a name */
+  let learned=false,fails=0,shown=0,t0=0,tipT=0,lastAct=null;
+  try{learned=localStorage.getItem('fp-hold-learned')==='1'}catch(e){}
+  function learn(){if(learned)return;learned=true;tip.hidden=true;try{localStorage.setItem('fp-hold-learned','1')}catch(e){}}
+  function nudge(a){
+    fails++;if(learned||!a||shown>=2||(fails!==1&&fails!==3))return;shown++;
+    const r=a.getBoundingClientRect();tip.hidden=false;tip.classList.remove('pop');void tip.offsetWidth;tip.classList.add('pop');
+    const w=tip.offsetWidth;tip.style.transform='translate('+Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px,'+Math.max(8,r.top-tip.offsetHeight-10)+'px)';
+    clearTimeout(tipT);tipT=setTimeout(()=>{tip.hidden=true},2800);
+  }
+  poster.addEventListener('pointerdown',e=>{const a=e.target.closest('.act');if(!a||e.pointerType==='touch')return;t0=performance.now();lastAct=a;tip.hidden=true});
+  document.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||!lastAct)return;const d=performance.now()-t0,a=lastAct;lastAct=null;if(d<300)nudge(a);else if(d>=650)learn()});
+  poster.addEventListener('touchstart',e=>{const a=e.target.closest('.act');if(!a)return;t0=performance.now();lastAct=a;tip.hidden=true},{passive:true});
+  document.addEventListener('touchend',()=>{if(!lastAct)return;const d=performance.now()-t0,a=lastAct;lastAct=null;if(d<220)nudge(a);else if(d>=650)learn()},{passive:true});
 
   /* toggle: desk glass + switch (wide) or button (narrow) */
   const deskMg=document.getElementById('deskMg'),deskGlass=document.getElementById('deskGlass'),sw=document.getElementById('loupeSw'),lb=document.getElementById('loupeBtn'),ll=document.getElementById('loupeLabel');
