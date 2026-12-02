@@ -2,7 +2,7 @@ name: Refresh song previews
 on:
   workflow_dispatch:
   push:
-    paths: ['coachella-2027/index.html', 'scripts/fetch-songs.mjs', '.github/workflows/songs.yml']
+    paths: ['scripts/fetch-songs.mjs']
   schedule:
     - cron: '17 9 * * 1'
 permissions:
