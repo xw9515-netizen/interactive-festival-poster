@@ -304,7 +304,7 @@ body.loupe-on .mg{translate:0 0}
 @media (hover:none){.mhint{display:none}}
 
 /* ---------- visual song card + small pills (desktop and phone) ---------- */
-.grp{width:176px;gap:8px}
+.grp{width:210px;gap:8px}
 .grp .card.playing{padding:8px;width:auto}
 .card.playing .art{position:relative;width:100%;aspect-ratio:1;background:#e9cfd6;border:2px solid #22142c;overflow:hidden;margin:0}
 .card.playing .art img{width:100%;height:100%;object-fit:cover;display:block}
@@ -328,6 +328,15 @@ body.loupe-on .mg{translate:0 0}
   .grp{width:140px}
   .card.pill .lbl{font-size:12px}
 }
+
+.card.lock.pill{background:#fff5ec}
+.card.lock.on{background:#ffcf8a}
+#burst.pinned .card{cursor:pointer}
+#burst.pinned .card.info{cursor:default}
+.grp{width:240px}
+.grp .card.pill{padding:9px 6px}
+.card.pill .lbl{font-size:12px}
+@media (max-width:699px){.grp{width:170px}.grp .card.pill{padding:8px 4px}.card.pill .lbl{font-size:11px}}
 </style>
 
 </head><body>
@@ -602,7 +611,7 @@ function cardsFor(b){
   const pills=document.createElement('div');pills.className='pills';g.appendChild(pills);
   pills.appendChild(card('skip pill',`<span class="lbl">↻ Next</span><div class="bar"><i></i></div>`));
   const a=card('link pill',`<span class="lbl">Spotify ↗</span>`,'a');
-  a.href='https://open.spotify.com/search/'+encodeURIComponent(n.split(/ — /)[0].replace(/ x /g,' '));a.target='_blank';a.rel='noopener';pills.appendChild(a);
+  a.href='https://open.spotify.com/search/'+encodeURIComponent(n.split(/ — /)[0].replace(/ x /g,' '));a.target='_blank';a.rel='noopener';pills.appendChild(a);pills.appendChild(card('lock pill',`<span class="lbl"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="vertical-align:-2px"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg> Lock</span>`));
   out.push({el:g,dir:PH?[.55,PH]:[1,.1],rot:1.5});
   return out;
 }
@@ -683,13 +692,20 @@ let pressing=false,holdT=null,sx=0,sy=0,px=0,py=0;
 const actAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#poster .act'):null};
 function beginPress(b,x,y){const r=b.getBoundingClientRect();px=x??r.left+r.width/2;py=y??r.top+r.height/2;pressing=true;document.body.classList.add('pressing');if(!soundOn)setSound(true);open(b)}
 function setFocus(c){dwell(c);layer.querySelectorAll('.card.focus').forEach(o=>{if(o!==c)o.classList.remove('focus')});if(c)c.classList.add('focus');layer.classList.toggle('focusing',!!c)}
+/* while holding: over a card -> focus that card; over another name -> switch to that artist (after a short pause, so passing over names on the way to a card doesn't switch) */
+let swT=0,swA=null;
 function focusAt(x,y){
-  if(Math.hypot(x-px,y-py)<22){setFocus(null);return}
-  let best=null,bd=1e9;
-  layer.querySelectorAll('.card').forEach(c=>{const r=c.getBoundingClientRect(),dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=c}});
-  setFocus(best);
+  let hit=null;
+  layer.querySelectorAll('.card').forEach(c=>{const r=c.getBoundingClientRect();if(x>=r.left-10&&x<=r.right+10&&y>=r.top-10&&y<=r.bottom+10)hit=c});
+  if(hit){clearTimeout(swT);swT=0;swA=null;setFocus(hit);return}
+  setFocus(null);
+  const a=actAt(x,y);
+  if(a&&a!==current){if(swA!==a){clearTimeout(swT);swA=a;swT=setTimeout(()=>{swT=0;if(pressing&&swA===a){swA=null;open(a)}},160)}}
+  else{clearTimeout(swT);swT=0;swA=null}
 }
 function endPress(){clearTimeout(holdT);holdT=null;if(!pressing)return;pressing=false;document.body.classList.remove('pressing');
+  clearTimeout(swT);swT=0;swA=null;
+  {const lf=layer.querySelector('.card.focus');if(lf&&lf.classList.contains('lock')){setFocus(null);pin();lf.classList.add('on');lf.querySelector('.lbl').lastChild.textContent=' Unlock';return}}
   const f=layer.querySelector('.card.focus');const href=f?(f.matches('a.card.link')?f.href:(f.matches('.playing')&&songs[idx]&&/^https:\/\//.test(songs[idx].link||'')?songs[idx].link:'')):'';const go=href?{href}:null;
   if(go){const a=document.createElement('a');a.href=go.href;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
   close()}
@@ -846,5 +862,14 @@ var fitS=1;
   try{if(localStorage.getItem('lineup-loupe')==='1')setLoupe(true,false)}catch(e){}
 })();
 document.getElementById('poster').addEventListener('pointerover',e=>{const a=e.target.closest&&e.target.closest('.act');if(a&&e.pointerType==='mouse')findPreview(a.dataset.n)});
+
+/* pinned (locked) cards: buttons work by tap/click; tap anywhere else to close */
+layer.addEventListener('click',e=>{
+  if(!pinned)return;const c=e.target.closest('.card');if(!c)return;
+  if(c.classList.contains('lock')){e.preventDefault();close();return}
+  if(c.classList.contains('skip')&&typeof nextSong==='function'){nextSong();return}
+  if(c.classList.contains('playing')&&typeof songs!=='undefined'&&songs[idx]&&/^https:\/\//.test(songs[idx].link||'')){const a=document.createElement('a');a.href=songs[idx].link;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+});
+document.addEventListener('pointerdown',e=>{if(pinned&&current&&!e.target.closest('#burst .card'))close()},true);
 </script>
 </body></html>
