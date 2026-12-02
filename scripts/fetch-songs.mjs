@@ -36,7 +36,7 @@ for (const n of names) {
       .filter(r => r.wrapperType === 'track' && r.previewUrl)
       .filter(r => { const k = norm((r.trackName || '').replace(/\s*[\(\[].*$/, '')); if (seen.has(k)) return false; seen.add(k); return true; })
       .slice(0, 12)
-      .map(r => ({ url: r.previewUrl, track: r.trackName, art: (r.artworkUrl100 || '').replace('100x100bb', '300x300bb'), link: r.trackViewUrl }));
+      .map(r => ({ url: r.previewUrl, track: r.trackName, art: (r.artworkUrl100 || '').replace('100x100bb', '300x300bb'), link: r.trackViewUrl, album: r.collectionName }));
     console.log(n, out[n].length);
   } catch (e) { console.log('error:', n, e.message); }
 }

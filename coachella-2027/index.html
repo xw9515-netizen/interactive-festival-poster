@@ -302,6 +302,32 @@ body.loupe-on .mg{translate:0 0}
 #burst.focusing .sheet-wrap .card:not(.focus){filter:brightness(.55) saturate(.7)}
 #burst.focusing .sheet-wrap .card.focus{scale:1.02}
 @media (hover:none){.mhint{display:none}}
+
+/* ---------- visual song card + small pills (desktop and phone) ---------- */
+.grp{width:176px;gap:8px}
+.grp .card.playing{padding:8px;width:auto}
+.card.playing .art{position:relative;width:100%;aspect-ratio:1;background:#e9cfd6;border:2px solid #22142c;overflow:hidden;margin:0}
+.card.playing .art img{width:100%;height:100%;object-fit:cover;display:block}
+.card.playing .art .eq{position:absolute;left:6px;bottom:6px;margin:0;padding:3px 4px;background:rgba(18,13,29,.7);border-radius:4px}
+.card.playing .tt{display:block;font:700 13px/1.25 var(--f-ui);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.playing .st{font:400 11px/1.3 var(--f-ui);color:#7a5a72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.3em}
+.pills{display:flex;gap:8px}
+.grp .card.pill{flex:1;padding:9px 10px;position:relative;overflow:hidden;text-align:center;box-shadow:3px 3px 0 #e0566e}
+.card.pill .lbl{font:700 13px/1 var(--f-ui);position:relative;z-index:1;white-space:nowrap}
+.card.skip .bar{position:absolute;left:0;right:0;bottom:0;top:0;height:auto;margin:0;border:0;background:transparent}
+.card.skip .bar i{display:block;height:100%;width:0;background:rgba(255,176,138,.6)}
+.card.skip.off{opacity:.45}
+.card.link.pill{background:#1c1626;color:#fff5ec;border-color:#1c1626;box-shadow:3px 3px 0 #ffb08a}
+@media (max-width:699px){
+  .card.info{width:196px;padding:10px 12px}
+  .card.info .nm{font-size:22px}
+  .card.info .ih{margin-bottom:8px}
+  .card .sm,.card.fact{font-size:12px}
+  .card dl{font-size:11px;gap:2px 10px}
+  .card.info .row{margin-top:8px;padding-top:7px}
+  .grp{width:140px}
+  .card.pill .lbl{font-size:12px}
+}
 </style>
 
 </head><body>
@@ -537,7 +563,7 @@ function findLive(n){
     return getJSON('https://itunes.apple.com/lookup?entity=song&limit=40&country=US&id='+a.artistId).then(d2=>{
       const seen=new Set();
       return (d2.results||[]).filter(r=>r.wrapperType==='track'&&r.previewUrl).filter(r=>{const k=norm((r.trackName||'').replace(/\s*[\(\[].*$/,''));if(seen.has(k))return false;seen.add(k);return true})
-        .slice(0,12).map(r=>({url:r.previewUrl,track:r.trackName,art:(r.artworkUrl100||'').replace('100x100bb','300x300bb'),link:r.trackViewUrl}));
+        .slice(0,12).map(r=>({url:r.previewUrl,track:r.trackName,art:(r.artworkUrl100||'').replace('100x100bb','300x300bb'),link:r.trackViewUrl,album:r.collectionName}));
     });
   }).catch(()=>{cache.delete(n);return Object.assign([],{failed:true})});
   cache.set(n,p);return p;
@@ -572,26 +598,23 @@ function cardsFor(b){
   const fact=i&&i[3]?`<div class="row"><span class="k">Good to know</span><div class="sm">${esc(i[3])}</div></div>`:'';
   out.push({el:card('info',`<div class="ih"><div class="ihx"><div class="big nm">${esc(n)}</div><div class="sm">${sub}</div></div></div><dl><dt>When</dt><dd>${esc(b.dataset.day)}</dd></dl>`+fact),dir:[-1,-.15],rot:-1.5});
   const g=document.createElement('div');g.className='grp';
-  g.appendChild(card('playing',`<span class="k">Preview</span><div class="np"><div class="art"></div><div class="np-t"><b class="tt">Finding their top song…</b><div class="sm st">Apple Music preview</div></div></div><div class="sm hint" hidden>Let go here to open in Apple Music</div>`));
-  g.appendChild(card('skip',`<span class="k">Hold here 3 seconds</span><div class="big">Different song ↻</div><div class="bar"><i></i></div><div class="sm nu">Loading songs…</div>`));
-  const a=card('link',`<b>Listen on Spotify ↗</b><div class="sm">Release here to open</div>`,'a');
-  a.href='https://open.spotify.com/search/'+encodeURIComponent(n.split(/ — /)[0].replace(/ x /g,' '));a.target='_blank';a.rel='noopener';g.appendChild(a);
+  g.appendChild(card('playing',`<div class="art"></div><b class="tt">Finding a song…</b><div class="st"></div>`));
+  const pills=document.createElement('div');pills.className='pills';g.appendChild(pills);
+  pills.appendChild(card('skip pill',`<span class="lbl">↻ Next</span><div class="bar"><i></i></div>`));
+  const a=card('link pill',`<span class="lbl">Spotify ↗</span>`,'a');
+  a.href='https://open.spotify.com/search/'+encodeURIComponent(n.split(/ — /)[0].replace(/ x /g,' '));a.target='_blank';a.rel='noopener';pills.appendChild(a);
   out.push({el:g,dir:[1,.1],rot:1.5});
   return out;
 }
 function fillPreview(b){
   const card=layer.querySelector('.card.playing');if(!card||current!==b)return;
-  const tt=card.querySelector('.tt'),st=card.querySelector('.st'),art=card.querySelector('.art'),hint=card.querySelector('.hint');
-  const sk=layer.querySelector('.card.skip .nu');
-  if(sk)sk.textContent=songs.length>1?'Next up: '+songs[(idx+1)%songs.length].track:(songs.length?'Only one song found':(songs.failed?'Couldn\'t load songs':'No songs found'));
+  const tt=card.querySelector('.tt'),st=card.querySelector('.st'),art=card.querySelector('.art');
+  const sk=layer.querySelector('.card.skip');if(sk)sk.classList.toggle('off',songs.length<2);
   const sg=songs[idx];
-  if(!sg){tt.textContent=songs.failed?'Couldn\'t reach Apple Music':'No preview found';st.textContent=songs.failed?'Check your connection, then hold the name again':'Try the Spotify card';hint.hidden=true;return}
-  art.innerHTML='';if(/^https:\/\//.test(sg.art)){const im=new Image();im.alt='';im.src=sg.art;art.appendChild(im)}
-  tt.textContent=sg.track;st.innerHTML='';
-  if(soundOn){const eq=document.createElement('span');eq.className='eq';eq.innerHTML='<i></i><i></i><i></i><i></i>';st.appendChild(eq)}
-  st.append(idx===0?'Top song':'Song '+(idx+1)+' of '+songs.length);
-  if(!soundOn)st.append('');
-  hint.hidden=false;
+  if(!sg){art.innerHTML='';tt.textContent=songs.failed?'Couldn\'t reach Apple Music':'No preview';st.textContent='';return}
+  art.innerHTML='';if(/^https:\/\//.test(sg.art)){const im=new Image();im.alt=(sg.album||sg.track)+' cover';im.src=sg.art;art.appendChild(im)}
+  if(soundOn){const eq=document.createElement('span');eq.className='eq';eq.innerHTML='<i></i><i></i><i></i><i></i>';art.appendChild(eq)}
+  tt.textContent=sg.track;st.textContent=sg.album||'';
 }
 let dwellRAF=0,dwellT0=0,dwellAcc=0;
 function dwell(c){
@@ -618,7 +641,7 @@ function open(b){
   poster.classList.add('has-on');b.classList.add('is-on');
   const r=b.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
   const cards=cardsFor(b);
-  if(innerWidth<700){
+  if(false){
     const wrap=document.createElement('div');wrap.className='sheet-wrap';
     cards.forEach((c,i)=>{c.el.style.setProperty('--d',(i*.05)+'s');wrap.appendChild(c.el)});layer.appendChild(wrap);
   }else{
