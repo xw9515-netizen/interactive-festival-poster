@@ -8,4 +8,4 @@ An interactive, one-screen music festival lineup poster.
 
 Unofficial fan concept. Not affiliated with Coachella or Goldenvoice. Portraits are generic illustrations; song previews and artwork come from Apple Music.
 
-Everything lives in a single `index.html`. Open it in a browser or serve it from any static host.
+The home page (`index.html`) lists the posters; each poster lives in its own folder, e.g. `coachella-2027/index.html`. Add a new poster by adding a folder and a card on the home page.
