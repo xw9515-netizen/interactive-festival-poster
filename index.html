@@ -80,7 +80,7 @@ html{height:100%;overflow:hidden}
 .card.focus{scale:1.14;z-index:2}
 #burst.focusing .sheet-wrap .card.focus{scale:1.04}
 body.pressing,body.pressing *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
-.poster{transform:perspective(1800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(var(--sc,1));transition:transform .6s cubic-bezier(.2,.8,.2,1),box-shadow .6s;will-change:transform}
+.poster{transform:perspective(1800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(var(--sc,1));transition:transform .6s cubic-bezier(.2,.8,.2,1),box-shadow .6s;will-change:auto}
 .poster.tilt{--sc:1.012;transition:transform .12s linear}
 .poster::before{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;mix-blend-mode:overlay;
   background:
@@ -197,10 +197,10 @@ body.pressing,body.pressing *{cursor:grabbing!important;-webkit-user-select:none
 .poster::before,.poster::after,.glare{border-radius:inherit}
 .poster::before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),inset 0 1px 0 rgba(255,255,255,.32),inset 1px 0 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.35)}
 /* ---------- name hover affordance ---------- */
-#poster .act:hover{color:var(--sun);text-shadow:0 0 .35em rgba(255,207,138,.55)}
-#poster .act::after{content:"";position:absolute;left:0;right:0;bottom:-.04em;height:.07em;min-height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s;opacity:.85}
-#poster .act:hover::after{transform:scaleX(1)}
-body.pressing #poster .act::after{transform:scaleX(0)}
+#poster .act:hover,.poster .act.hov{color:var(--sun);text-shadow:0 0 .35em rgba(255,207,138,.55)}
+.poster .act::after{content:"";position:absolute;left:0;right:0;bottom:-.04em;height:.07em;min-height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s;opacity:.85}
+#poster .act:hover::after,.poster .act.hov::after{transform:scaleX(1)}
+body.pressing .poster .act::after{transform:scaleX(0)}
 .holdtip{position:fixed;left:0;top:0;z-index:60;pointer-events:none;display:flex;align-items:center;gap:7px;padding:6px 10px 6px 8px;border-radius:999px;background:#fff5ec;color:#22142c;font:500 11px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .holdtip i{width:10px;height:10px;border-radius:50%;border:2px solid #e0566e;animation:holdp 1.2s ease-in-out infinite}
 @keyframes holdp{50%{transform:scale(.6);background:#e0566e}}
@@ -269,6 +269,18 @@ body.pressing .holdtip{display:none}
   .desk::before{left:26px;top:112px;width:110px;height:22px;background:radial-gradient(closest-side,rgba(255,215,170,.18),rgba(0,0,0,.45) 45%,transparent)}
 }
 .fanline{margin:0;font:400 11px/1.4 var(--f-mono);color:#a993b0;max-width:28ch}
+
+/* ---------- fixes: smooth edges, lens hover mirror, flight ---------- */
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+.scene path{shape-rendering:geometricPrecision}
+.lens{filter:drop-shadow(4px 16px 22px rgba(0,0,0,.28))}
+.lens .glass{box-shadow:inset 1.2px 6.4px 16px rgba(0,0,0,.13),inset -1.2px -6.4px 16px rgba(255,255,255,.1);-webkit-mask:radial-gradient(closest-side,#000 calc(100% - 1.5px),transparent 100%);mask:radial-gradient(closest-side,#000 calc(100% - 1.5px),transparent 100%)}
+.optic{border-radius:0;transition:opacity .45s}
+.lens.flying .optic{opacity:0}
+.mg .glass{-webkit-mask:radial-gradient(closest-side,#000 calc(100% - 1.2px),transparent 100%);mask:radial-gradient(closest-side,#000 calc(100% - 1.2px),transparent 100%)}
+body.loupe-on .mg{translate:0 0}
+.lens.dissolve{animation:dissolve2 .75s ease-out forwards}
+@keyframes dissolve2{0%{opacity:1;filter:drop-shadow(4px 16px 22px rgba(0,0,0,.28)) blur(0)}100%{opacity:0;filter:drop-shadow(4px 16px 22px rgba(0,0,0,0)) blur(9px)}}
 </style>
 
 </head><body>
@@ -660,7 +672,7 @@ document.addEventListener('pointerdown',e=>{const d=document.querySelector('.inf
 var fitS=1;
 (function(){
   const stage=document.getElementById('stage'),fitEl=document.getElementById('fit');
-  let raf=0,mx=0,my=0,on=false,loupeOn=false,busy=false,Z=2;const R=160;
+  let raf=0,mx=0,my=0,on=false,loupeOn=false,busy=false,Z=2,hovKey=null;const R=160;
   const lens=document.createElement('div');lens.className='lens';lens.hidden=true;lens.setAttribute('aria-hidden','true');
   /* liquid glass, ported from winaviation/liquid-glass-demo (after kube.io): convex squircle bezel, Snell's-law displacement map, blur -> displace -> saturate -> specular (screen) */
   const D=320,LG={bezelWidth:40,glassThickness:70,refractiveIndex:1.5,refractionScale:1,specularOpacity:.9,blur:.7};
@@ -696,7 +708,7 @@ var fitS=1;
   lens.innerHTML='<div class="glass"><div class="optic"></div></div>';document.body.appendChild(lens);
   document.querySelectorAll('.mg .spec').forEach(i=>i.src=specURL);
   const glass=lens.querySelector('.optic');let clone=null;
-  function cache(){if(clone)clone.remove();clone=poster.cloneNode(true);clone.removeAttribute('id');clone.classList.remove('tilt','has-on');clone.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  function cache(){hovKey=null;if(clone)clone.remove();clone=poster.cloneNode(true);clone.removeAttribute('id');clone.classList.remove('tilt','has-on');clone.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
     clone.querySelectorAll('.glare').forEach(e=>e.remove());clone.style.cssText+=';position:absolute;left:0;top:0;margin:0;transform-origin:0 0;--rx:0deg;--ry:0deg;--sc:1;transition:none';glass.appendChild(clone)}
   window.refit=function(){
     const W=Math.min(stage.clientWidth,stage.clientHeight*1.3),H=stage.clientHeight;let best=[0,.08];
@@ -707,8 +719,8 @@ var fitS=1;
     fitEl.style.transform='translateX(-50%) scale('+s.toFixed(4)+')';cache();
   };
   const zoom=()=>Math.min(3.2,Math.max(1.7,1.35/fitS));
-  function place(x,y){lens.style.transform='translate('+(x-R)+'px,'+(y-R)+'px)';const r=fitEl.getBoundingClientRect(),z=fitS*Z,lx=(x-r.left)/fitS,ly=(y-r.top)/fitS;clone.style.transform='translate('+(R-lx*z)+'px,'+(R-ly*z)+'px) scale('+z+')'}
-  function run(){raf=0;if(busy)return;if(!loupeOn||!on||document.body.classList.contains('pressing')){lens.hidden=true;return}Z=zoom();lens.hidden=false;place(mx,my)}
+  function place(x,y,sc){lens.style.transform='translate('+(x-R)+'px,'+(y-R)+'px) scale('+(sc==null?1:sc)+')';const r=fitEl.getBoundingClientRect(),z=fitS*Z,lx=(x-r.left)/fitS,ly=(y-r.top)/fitS;clone.style.transform='translate('+(R-lx*z)+'px,'+(R-ly*z)+'px) scale('+z+')'}
+  function run(){raf=0;if(busy)return;if(!loupeOn||!on||document.body.classList.contains('pressing')){lens.hidden=true;return}Z=zoom();lens.hidden=false;place(mx,my);const el=document.elementFromPoint(mx,my),a=el&&el.closest&&el.closest('#poster .act'),key=a?a.dataset.n:null;if(key!==hovKey){hovKey=key;clone.querySelectorAll('.act.hov').forEach(e=>e.classList.remove('hov'));if(a){const m=clone.querySelector('.act[data-n="'+CSS.escape(key)+'"]');if(m)m.classList.add('hov')}}}
   poster.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mx=e.clientX;my=e.clientY;on=true;if(!raf)raf=requestAnimationFrame(run)});
   poster.addEventListener('pointerleave',()=>{if(document.body.classList.contains('pressing'))return;on=false;if(!raf)raf=requestAnimationFrame(run)});
   document.addEventListener('pointerup',()=>{if(!poster.matches(':hover'))on=false;requestAnimationFrame(run)});
@@ -738,19 +750,19 @@ var fitS=1;
     const ease='cubic-bezier(.3,1.15,.4,1)';
     if(v){
       document.body.classList.add('loupe-on');
-      lens.classList.remove('dissolve');lens.style.transition='none';lens.hidden=false;lens.style.scale=o.s;lens.style.rotate=o.rot+'deg';place(o.x,o.y);
+      lens.classList.remove('dissolve');lens.classList.add('flying');lens.style.transition='none';lens.hidden=false;place(o.x,o.y,o.s);
       void lens.offsetWidth;
-      lens.style.transition='transform .85s '+ease+',scale .85s '+ease+',rotate .85s '+ease;
-      place(c[0],c[1]);lens.style.scale='1';lens.style.rotate='0deg';
+      lens.classList.remove('flying');lens.style.transition='transform .85s '+ease;
+      place(c[0],c[1],1);
       setTimeout(()=>{lens.style.transition='';burstAt(c[0],c[1]);lens.classList.add('dissolve');
-        setTimeout(()=>{lens.hidden=true;lens.classList.remove('dissolve');busy=false;run()},700)},870);
+        setTimeout(()=>{lens.hidden=true;lens.classList.remove('dissolve');busy=false;run()},750)},870);
     }else{
       const from=on&&!lens.hidden?[mx,my]:c;
-      lens.classList.remove('dissolve');lens.style.transition='none';lens.hidden=false;lens.style.scale='1';lens.style.rotate='0deg';place(from[0],from[1]);
+      lens.classList.remove('dissolve','flying');lens.style.transition='none';lens.hidden=false;place(from[0],from[1],1);
       void lens.offsetWidth;
-      lens.style.transition='transform .75s '+ease+',scale .75s '+ease+',rotate .75s '+ease;
-      place(o.x,o.y);lens.style.scale=o.s;lens.style.rotate=o.rot+'deg';
-      setTimeout(()=>{document.body.classList.remove('loupe-on');lens.hidden=true;lens.style.transition='';lens.style.scale='1';lens.style.rotate='0deg';busy=false},780);
+      lens.style.transition='transform .75s '+ease;lens.classList.add('flying');
+      place(o.x,o.y,o.s);
+      setTimeout(()=>{document.body.classList.remove('loupe-on');lens.hidden=true;lens.style.transition='';lens.classList.remove('flying');busy=false},780);
     }
   }
   if(sw)sw.addEventListener('change',()=>setLoupe(sw.checked,true));
